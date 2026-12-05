@@ -1,0 +1,18 @@
+DAFTAR REKAMAN SUARA (taruh file mp3 di folder yang sama dengan HTML)
+Nama file : kalimat yang diucapkan
+
+voice_w0.mp3    : Welkam!
+voice_w1.mp3    : Tu
+voice_w2.mp3    : Ge ge em pe tiga, eks, Luno!
+voice_w3.mp3    : Developer, Fanziks, Ve dua!
+voice_tap.mp3   : Woy, pencet dongo!
+voice_ok.mp3    : Nah gitu dong, masuk juga akhirnya!
+voice_off.mp3   : Loh, internetnya mana? Kok offline sih?
+voice_on.mp3    : Nah, online lagi, lanjut!
+voice_sleep.mp3 : Hoaam, lama banget sih, aku ngantuk nih...
+voice_bad0.mp3  : Hahaha, keynya salah bego, beli dulu lah makanya!
+voice_bad1.mp3  : Salah lagi! Baca yang bener dong, bego!
+voice_bad2.mp3  : Ih, keynya apaan itu! Ketik yang bener woi!
+voice_bad3.mp3  : Aduh, salah mulu, mending beli dulu deh!
+voice_hit.mp3   : Anjiiing! Maksud lu apa, bangsat! (boleh dipendekkan)
+voice_laugh.mp3 : Hahaha, geli woi! (tawa cekikikan pendek)
