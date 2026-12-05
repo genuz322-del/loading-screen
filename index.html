@@ -513,8 +513,8 @@ html.lite .wv.w2{display:none}
 </div>
 
 <div id="smascots" aria-hidden="true">
-    <div class="mc L"><div class="halo"></div><div class="bt"><div class="spr bow"><img data-img="body" alt=""></div></div><div class="shd"></div></div>
-    <div class="mc R"><div class="halo"></div><div class="bt"><div class="spr hop"><img data-img="head" alt=""></div></div><div class="shd fl"></div></div>
+    <div class="mc L"><div class="say"><span class="tx" id="sm-tl"></span></div><div class="halo"></div><div class="bt"><div class="spr bow"><img data-img="body" alt=""></div></div><div class="shd"></div></div>
+    <div class="mc R"><div class="say"><span class="tx" id="sm-tr"></span></div><div class="halo"></div><div class="bt"><div class="spr hop"><img data-img="head" alt=""></div></div><div class="shd fl"></div></div>
 </div>
 
 <!-- 0. GATE KEY -->
@@ -796,22 +796,36 @@ Mascot.beat = (function(){ let b; return function(){ b = b || document.querySele
 
 /* ===== SUARA: file voice_0..3.mp3 di assets > suara TTS HP (Jepang kalau ada, lalu Inggris) > babble chibi ===== */
 const Voice = (function(){
-  const TX = {w0:'Welcome!', w1:'To', w2:'G G M P three, and Luno!', w3:'Developer, Vanzix, version two!', tap:'Woy, pencet dongo!', ok:'Nah gitu dong, masuk juga akhirnya!', off:'Loh, internetnya mana? Kok offline sih?', on:'Nah, online lagi, lanjut!', sleep:'Hoaam, lama banget sih, aku ngantuk nih...', bad0:'Hahaha, keynya salah bego, beli dulu lah makanya!', bad1:'Salah lagi! Baca yang bener dong, bego!', bad2:'Ih, keynya apaan itu! Ketik yang bener woi!', bad3:'Aduh, salah mulu, mending beli dulu deh!'};
-  const LG = {w0:'en', w1:'en', w2:'en', w3:'en'};
-  const PR = {bad0:[1.08,1.2], bad1:[1.05,1.2], bad2:[1.05,1.2], bad3:[1.05,1.2], tap:[1.0,1.18], off:[1.0,.95], sleep:[.9,.82], ok:[1.1,1.15]};
+  const TX = {w0:'Welkam!', w1:'Tu', w2:'Ge ge em pe tiga, eks, Luno!', w3:'Developer, Fanziks, Ve dua!', tap:'Woy, pencet dongo!', ok:'Nah gitu dong, masuk juga akhirnya!', off:'Loh, internetnya mana? Kok offline sih?', on:'Nah, online lagi, lanjut!', sleep:'Hoaam, lama banget sih, aku ngantuk nih...', bad0:'Hahaha, keynya salah bego, beli dulu lah makanya!', bad1:'Salah lagi! Baca yang bener dong, bego!', bad2:'Ih, keynya apaan itu! Ketik yang bener woi!', bad3:'Aduh, salah mulu, mending beli dulu deh!'};
+  const LG = {};
   const LAUGH = ['Hahaha, geli woi!', 'Hihihi, stop stop, geli anjir!', 'Wkwkwk, jangan dikelitikin dong!', 'Aduh hahaha, ampun ampun!'];
-  let T = [], dk = 0, li = 0, lbusy = false, cur = null, webDead = false, hinted = false; const FOK = {};
+  let T = [], dk = 0, li = 0, lbusy = false, cur = null, webDead = false, webFail = 0, hinted = false, tk = 0; const FOK = {};
   try{ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = ()=>{}; }catch(e){}
   const later = (f, ms)=>{ const t = setTimeout(f, ms); T.push(t); return t; };
   const native = ()=>!!(window.AndroidTTS && typeof window.AndroidTTS.speak === 'function');
+  /* nada imut (chibi): pitch tinggi, rate sedikit cepat */
+  const prosody = id=> id === 'sleep' ? [1.15, .85] : id === 'off' ? [1.3, .95] : [1.5, 1.05];
   function duck(ms){ Snd.duck(true); clearTimeout(dk); dk = setTimeout(()=>Snd.duck(false), ms); }
+  /* anime ikut "ngomong": badan loncat kecil tiap ~240ms selama suara berjalan */
+  function talk(ms){
+    clearInterval(tk); const t0 = Date.now(); try{ Mascot.beat(); }catch(e){}
+    tk = setInterval(()=>{ if(Date.now() - t0 > ms){ clearInterval(tk); return; } try{ Mascot.beat(); }catch(e){} }, 240);
+  }
   function face(id){
     const ms = Math.max(1000, TX[id].length*80 + 500); duck(ms + 300);
     if(id.indexOf('bad') === 0) Mood.set('angry', ms); else if(id === 'ok') Mood.set('happy', ms);
     else if(id === 'off') Mood.set('confused'); else if(id === 'sleep') Mood.set('sleepy'); else if(id === 'on') Mood.set('idle'); else Mood.set('talk', ms);
+    talk(ms);
   }
   function hint(){ if(hinted) return; hinted = true; const h = document.getElementById('vhint'); if(!h) return; h.classList.add('on'); setTimeout(()=>h.classList.remove('on'), 7000); }
-  function idVoice(){ try{ const v = speechSynthesis.getVoices().filter(x=>/^id/i.test(x.lang)); return v.find(x=>x.localService) || v[0] || null; }catch(e){ return null; } }
+  function pickVoice(l){
+    try{
+      const all = speechSynthesis.getVoices();
+      const by = p=>{ const v = all.filter(x=>x.lang.toLowerCase().replace('_','-').indexOf(p) === 0); return v.find(x=>x.localService) || v[0] || null; };
+      return by(l) || by('id') || null;
+    }catch(e){ return null; }
+  }
+  const idVoice = ()=>pickVoice('id');
   function note(c, out, at, f, d, type, v, f2){
     const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, at); if(f2) o.frequency.exponentialRampToValueAtTime(f2, at + d);
     g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(v || .2, at + .012); g.gain.exponentialRampToValueAtTime(.0001, at + d); o.connect(g); g.connect(out); o.start(at); o.stop(at + d + .02);
@@ -839,9 +853,9 @@ const Voice = (function(){
       else if(!done){ done = true; ok(); }
     }catch(e){ f(); }
   }
+  /* cadangan terakhir: Google TTS (hanya kalau suara HP tidak ada) */
   const AC = {}; let gDead = false;
   const gUrl = (t, l)=>'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + (l || 'id') + '&q=' + encodeURIComponent(t);
-  function pickVoice(l){ try{ const v = speechSynthesis.getVoices().filter(x=>x.lang.toLowerCase().indexOf(l) === 0); return v.find(x=>x.localService) || v[0] || null; }catch(e){ return null; } }
   function GA(t, l){ const key = (l || 'id') + t; let a = AC[key]; if(!a){ a = AC[key] = new Audio(gUrl(t, l)); a.preload = 'auto'; a.addEventListener('error', ()=>{ gDead = true; }); } return a; }
   function gplay(parts, ok, fail){
     if(gDead || navigator.onLine === false) return fail();
@@ -851,7 +865,7 @@ const Voice = (function(){
       if(i >= parts.length) return; const p = parts[i++], a = GA(p[0], p[4]);
       try{ a.pause(); a.currentTime = 0; }catch(e){}
       a.volume = p[1]; try{ a.preservesPitch = false; a.webkitPreservesPitch = false; }catch(e){}
-      a.playbackRate = 1.28; cur = a;
+      a.playbackRate = 1.22; cur = a;
       a.onended = next; a.onerror = ()=>{ if(started) next(); else bad(false); };
       const pr = a.play();
       if(pr && pr.then) pr.then(()=>{ if(!started && !failed){ started = true; ok(); } }).catch(e=>bad(e && e.name === 'NotAllowedError'));
@@ -860,40 +874,57 @@ const Voice = (function(){
     next();
   }
   addEventListener('online', ()=>{ gDead = false; });
-  if(navigator.onLine !== false) setTimeout(()=>{ const Ls = Object.keys(TX).map(k=>[TX[k], LG[k] || 'id']).concat(['Anjiiing!','Maksud lu apa, bangsat!','anjing...','bangsat...'].map(t=>[t, 'id']), LAUGH.map(t=>[t, 'id'])); Ls.forEach((x, i)=>setTimeout(()=>{ if(!gDead) GA(x[0], x[1]); }, i*350)); }, 2500);
-  function web(parts, id){
-    if(!webDead && window.speechSynthesis && window.SpeechSynthesisUtterance){
-      try{ const v = pickVoice(parts[0][4] || 'id'); let started = false; speechSynthesis.cancel();
-        parts.forEach((p, i)=>{ const u = new SpeechSynthesisUtterance(p[0]); if(v){ u.voice = v; u.lang = v.lang; } else u.lang = (p[4] || 'id') === 'en' ? 'en-US' : 'id-ID'; u.volume = p[1]; u.pitch = p[2]; u.rate = p[3]; if(!i) u.onstart = ()=>{ started = true; face(id); }; speechSynthesis.speak(u); });
-        later(()=>{ if(!started){ webDead = true; try{ speechSynthesis.cancel(); }catch(e){} face(id); chirp(id); hint(); } }, 1500); return; }catch(e){ webDead = true; } }
-    face(id); chirp(id); hint();
+  /* suara bawaan HP (speechSynthesis) dengan nada tinggi = suara chibi imut */
+  function web(parts, id, fail){
+    if(webDead || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return fail();
+    try{
+      let started = false, dead = false; const v = pickVoice(parts[0][4] || 'id');
+      speechSynthesis.cancel();
+      const bail = ()=>{ if(started || dead) return; dead = true; if(++webFail >= 2) webDead = true; try{ speechSynthesis.cancel(); }catch(e){} fail(); };
+      parts.forEach((p, i)=>{
+        const u = new SpeechSynthesisUtterance(p[0]);
+        if(v){ u.voice = v; u.lang = v.lang; } else u.lang = (p[4] || 'id') === 'en' ? 'en-US' : 'id-ID';
+        u.volume = p[1]; u.pitch = p[2]; u.rate = p[3];
+        if(!i){
+          u.onstart = ()=>{ if(dead) return; started = true; webFail = 0; face(id); };
+          u.onerror = e=>{ if(e && (e.error === 'interrupted' || e.error === 'canceled')) return; bail(); };
+        }
+        u.onboundary = ()=>{ if(started) try{ Mascot.beat(); }catch(e){} };
+        speechSynthesis.speak(u);
+      });
+      later(bail, 2500);
+    }catch(e){ webDead = true; fail(); }
   }
+  function lastResort(parts, id){ gplay(parts, ()=>face(id), ()=>{ face(id); chirp(id); hint(); }); }
   function speak(parts, id, fid){
     if(native()){ let ok = false;
       parts.forEach((p, i)=>{ try{ AndroidTTS.speak(p[0], p[2], p[3], p[1], i > 0); ok = true; }catch(e){ if(!i){ try{ AndroidTTS.speak(p[0]); ok = true; }catch(e2){} } } });
       if(ok){ face(id); return; } }
-    playFile(fid || id, ()=>face(id), ()=>gplay(parts, ()=>face(id), ()=>web(parts, id)));
+    playFile(fid || id, ()=>face(id), ()=>web(parts, id, ()=>lastResort(parts, id)));
   }
   function say(id, delay, n){
     stop(); if(!Snd.isOn()) return; n = n || 0;
-    later(()=>speak([[TX[id], 1, 1.6, 1.05, LG[id] || 'id']], id), delay || 0);
+    const pr = prosody(id);
+    later(()=>speak([[TX[id], 1, pr[0], pr[1], LG[id] || 'id']], id), delay || 0);
     if(id === 'tap' && n < 2) later(()=>say('tap', 0, n + 1), 9000);
   }
   function stop(){
-    T.forEach(clearTimeout); T = [];
+    T.forEach(clearTimeout); T = []; clearInterval(tk);
     try{ if(cur){ cur.pause(); cur = null; } }catch(e){}
     try{ if(window.AndroidTTS && AndroidTTS.stop) AndroidTTS.stop(); }catch(e){}
     try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(e){}
   }
-  function hit(){ if(!Snd.isOn()) return; duck(3800); later(()=>speak([['Anjiiing!',1,1.6,1.05,'id'], ['Maksud lu apa, bangsat!',.75,1.6,1.05,'id'], ['anjing...',.4,1.6,1.05,'id'], ['bangsat...',.18,1.6,1.05,'id']], 'bad0', 'hit'), 80); }
+  function hit(){ if(!Snd.isOn()) return; duck(3800); later(()=>speak([['Anjiiing!',1,1.5,1.05,'id'], ['Maksud lu apa, bangsat!',.75,1.5,1.05,'id'], ['anjing...',.4,1.5,1.05,'id'], ['bangsat...',.18,1.5,1.05,'id']], 'bad0', 'hit'), 80); }
   function laugh(){
     if(!Snd.isOn() || lbusy) return; lbusy = true; setTimeout(()=>{ lbusy = false; }, 700); duck(1600); giggle();
     const t = LAUGH[li++ % LAUGH.length];
-    playFile('laugh', ()=>{}, ()=>gplay([[t, 1, 1.6, 1.05, 'id']], ()=>{}, ()=>{
-      if(native()){ try{ AndroidTTS.speak(t, 1.3, 1.25, 1, false); }catch(e){} return; }
-      if(webDead || !window.SpeechSynthesisUtterance) return;
-      try{ const v = idVoice(), u = new SpeechSynthesisUtterance(t); if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'id-ID'; u.pitch = 1.3; u.rate = 1.25; speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){}
-    }));
+    playFile('laugh', ()=>{}, ()=>{
+      if(native()){ try{ AndroidTTS.speak(t, 1.6, 1.15, 1, false); }catch(e){} return; }
+      if(!webDead && window.speechSynthesis && window.SpeechSynthesisUtterance){
+        try{ const v = idVoice(), u = new SpeechSynthesisUtterance(t); if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'id-ID'; u.pitch = 1.6; u.rate = 1.15; speechSynthesis.cancel(); speechSynthesis.speak(u); return; }catch(e){}
+      }
+      gplay([[t, 1, 1.6, 1.05, 'id']], ()=>{}, ()=>{});
+    });
   }
   return {say, stop, hit, laugh};
 })();
@@ -1336,6 +1367,14 @@ $('loading-container').addEventListener('click', function(){
 const textElement = $('anim-text'), lineEl = $('anim-line');
 const sequence = ["WELCOME","TO","GGMP 3 X LUNO","DEVELOPER<br>VANZIX V2"];
 let currentIndex = 0, autoPlayTimeout, isTransitioning = false;
+const SM_TXT = [['WELCOME! <b>👋</b>','SELAMAT DATANG!'],['TO... <b>✨</b>','KE...'],['GGMP 3 X LUNO!','KEREN KAN?'],['DEVELOPER VANZIX V2!','GAS KAPTEN!']];
+function smSay(i){
+  const t = SM_TXT[i]; if(!t) return;
+  [['sm-tl', t[0]], ['sm-tr', t[1]]].forEach(function(p){
+    const n = $(p[0]); if(!n) return; n.innerHTML = p[1]; n.parentNode.classList.toggle('wide', p[1].length > 14);
+    n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+  });
+}
 
 function startTextSequence(){ const s = $('splash-screen'); s.style.display = 'flex'; s.classList.add('show'); playAnimation(); }
 
@@ -1343,7 +1382,7 @@ function playAnimation(){
   if(currentIndex < sequence.length){
     [...$('dots').children].forEach((d,i)=>{ d.className = i === currentIndex ? 'on' : (i < currentIndex ? 'done' : ''); });
     Snd.sfx('text'); Voice.say('w' + currentIndex, currentIndex === 0 ? 2400 : 120);
-    textElement.innerHTML = sequence[currentIndex];
+    textElement.innerHTML = sequence[currentIndex]; smSay(currentIndex);
     textElement.classList.remove('hide','show'); void textElement.offsetWidth;
     textElement.classList.add('show');
     lineEl.classList.remove('go'); void lineEl.offsetWidth; lineEl.classList.add('go');
